@@ -17,6 +17,8 @@ enum Theme {
     static func hoverFill(_ scheme: ColorScheme) -> Color { .primary.opacity(scheme == .dark ? 0.12 : 0.07) }
     static func expandedFill(_ scheme: ColorScheme) -> Color { .primary.opacity(scheme == .dark ? 0.055 : 0.04) }
     static func insetFill(_ scheme: ColorScheme) -> Color { scheme == .dark ? .black.opacity(0.18) : .primary.opacity(0.035) }
+    /// Small metadata (commands, durations, PIDs, action glyphs): a touch darker than .secondary in light mode.
+    static func meta(_ scheme: ColorScheme) -> Color { scheme == .dark ? Color.secondary : Color.primary.opacity(0.7) }
     static func chipText(_ scheme: ColorScheme) -> Color {
         scheme == .dark ? Color(red: 0.55, green: 0.76, blue: 1.0) : Color(red: 0.0, green: 0.34, blue: 0.72)
     }
@@ -41,6 +43,7 @@ extension EnvironmentValues {
 
 struct SessionPanel: View {
     @EnvironmentObject private var store: SessionStore
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let busy = store.sessions.filter(\.isBusy)
@@ -61,7 +64,7 @@ struct SessionPanel: View {
                         }
                         if store.showIdle && !idle.isEmpty {
                             SectionHeader(title: "Inactifs", count: idle.count)
-                                .padding(.top, busy.isEmpty ? 0 : 10)
+                                .padding(.top, busy.isEmpty ? 0 : 8)
                             ForEach(idle) { IdleRow(session: $0) }
                         }
                     }
@@ -113,7 +116,7 @@ struct SessionPanel: View {
         VStack(spacing: 8) {
             Image(systemName: "terminal")
                 .font(.system(size: 24, weight: .regular))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(scheme == .dark ? AnyShapeStyle(Color.secondary.opacity(0.85)) : AnyShapeStyle(.tertiary))
                 .padding(.bottom, 2)
             Text("Aucune commande en cours")
                 .font(.system(size: 13, weight: .semibold))
@@ -122,7 +125,7 @@ struct SessionPanel: View {
                 .foregroundStyle(.secondary)
                 .lineSpacing(1.5)
                 .multilineTextAlignment(.center)
-                .frame(maxWidth: 220)
+                .frame(maxWidth: 180)
         }
         .padding(.horizontal, 32)
         .padding(.top, 32)
@@ -205,7 +208,7 @@ struct SessionRow: View {
                         .lineLimit(1)
                     Text(session.title)
                         .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.meta(scheme))
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .help(session.foregroundLeader?.args ?? "")
@@ -248,7 +251,7 @@ struct SessionRow: View {
             }
             Text(formatDuration(session.elapsedSeconds))
                 .font(.system(size: 11).monospacedDigit())
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.meta(scheme))
                 .lineLimit(1)
                 .fixedSize()
                 .frame(minWidth: 47, alignment: .trailing)
@@ -289,7 +292,7 @@ private struct IdleRow: View {
                 .frame(width: Theme.iconSize)
             HStack(spacing: 6) {
                 Text(session.projectName)
-                    .font(.system(size: 12))
+                    .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                 Text(session.shell.name)
@@ -299,7 +302,7 @@ private struct IdleRow: View {
             Spacer()
             Text(formatDuration(session.elapsedSeconds))
                 .font(.system(size: 11).monospacedDigit())
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.meta(scheme))
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
@@ -384,6 +387,7 @@ private struct RowIconButton: View {
     let help: String
     var role: ButtonRole?
     let action: () -> Void
+    @Environment(\.colorScheme) private var scheme
     @State private var hovering = false
 
     var body: some View {
@@ -391,7 +395,7 @@ private struct RowIconButton: View {
         Button(role: role, action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 12, weight: .regular))
-                .foregroundStyle(destructive && hovering ? Color(nsColor: .systemRed) : .secondary)
+                .foregroundStyle(destructive && hovering ? Color(nsColor: .systemRed) : Theme.meta(scheme))
                 .frame(width: 24, height: 24)
                 .background(
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
@@ -428,7 +432,7 @@ private struct ProcessTree: View {
                         .foregroundStyle(.primary)
                     Text(String(proc.pid))
                         .font(.system(size: 11).monospacedDigit())
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.meta(scheme))
                         .frame(width: 44, alignment: .trailing)
                 }
                 .padding(.vertical, 2.5)
