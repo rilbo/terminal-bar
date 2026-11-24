@@ -19,6 +19,8 @@ enum Theme {
     static func insetFill(_ scheme: ColorScheme) -> Color { scheme == .dark ? .black.opacity(0.18) : .primary.opacity(0.035) }
     /// Small metadata (commands, durations, PIDs, action glyphs): a touch darker than .secondary in light mode.
     static func meta(_ scheme: ColorScheme) -> Color { scheme == .dark ? Color.secondary : Color.primary.opacity(0.7) }
+    /// Neutral utility glyphs (row actions, refresh, settings).
+    static func glyph(_ scheme: ColorScheme) -> Color { .primary.opacity(scheme == .dark ? 0.76 : 0.7) }
     static func chipText(_ scheme: ColorScheme) -> Color {
         scheme == .dark ? Color(red: 0.55, green: 0.76, blue: 1.0) : Color(red: 0.0, green: 0.34, blue: 0.72)
     }
@@ -98,7 +100,7 @@ struct SessionPanel: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Theme.glyph(scheme))
             .help("Rafraîchir")
         }
         .padding(.leading, 14)
@@ -145,7 +147,8 @@ struct SessionPanel: View {
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Theme.glyph(scheme))
+            .opacity(scheme == .dark ? 0.85 : 0.8) // borderless menus ignore foregroundStyle; match refresh
             .help("Réglages")
 
             Spacer()
@@ -293,7 +296,7 @@ private struct IdleRow: View {
             HStack(spacing: 6) {
                 Text(session.projectName)
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.primary.opacity(0.78))
                     .lineLimit(1)
                 Text(session.shell.name)
                     .font(.system(size: 11, design: .monospaced))
@@ -302,7 +305,7 @@ private struct IdleRow: View {
             Spacer()
             Text(formatDuration(session.elapsedSeconds))
                 .font(.system(size: 11).monospacedDigit())
-                .foregroundStyle(Theme.meta(scheme))
+                .foregroundStyle(.secondary)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
@@ -395,7 +398,7 @@ private struct RowIconButton: View {
         Button(role: role, action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 12, weight: .regular))
-                .foregroundStyle(destructive && hovering ? Color(nsColor: .systemRed) : Theme.meta(scheme))
+                .foregroundStyle(destructive && hovering ? Color(nsColor: .systemRed) : Theme.glyph(scheme))
                 .frame(width: 24, height: 24)
                 .background(
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
@@ -429,11 +432,12 @@ private struct ProcessTree: View {
                     Spacer(minLength: 2)
                     Text(formatMemory(proc.rssKB))
                         .font(.system(size: 11).monospacedDigit())
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(depth == 0 ? Theme.meta(scheme) : .primary)
                     Text(String(proc.pid))
                         .font(.system(size: 11).monospacedDigit())
                         .foregroundStyle(Theme.meta(scheme))
-                        .frame(width: 44, alignment: .trailing)
+                        .frame(minWidth: 38, alignment: .trailing)
+                        .padding(.leading, 4)
                 }
                 .padding(.vertical, 2.5)
                 .contextMenu {
