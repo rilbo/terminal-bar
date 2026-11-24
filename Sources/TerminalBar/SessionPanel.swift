@@ -126,7 +126,7 @@ struct SessionPanel: View {
                 .font(.system(size: 13, weight: .semibold))
             Text("Les serveurs et scripts lancés dans un terminal apparaîtront ici.")
                 .font(.system(size: 11))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.meta(scheme))
                 .lineSpacing(1.5)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 180)
@@ -157,13 +157,12 @@ struct SessionPanel: View {
 
             Button { NSApp.terminate(nil) } label: {
                 HStack(spacing: 6) {
-                    Text("Quitter")
-                    Text("⌘Q").foregroundStyle(.secondary)
+                    Text("Quitter").foregroundStyle(Theme.glyph(scheme))
+                    Text("⌘Q").foregroundStyle(Theme.subtle(scheme))
                 }
                 .font(.system(size: 11))
             }
             .buttonStyle(.borderless)
-            .foregroundStyle(.secondary)
             .keyboardShortcut("q")
         }
         .padding(.leading, 10)
@@ -238,6 +237,7 @@ struct SessionRow: View {
             RoundedRectangle(cornerRadius: Theme.rowRadius, style: .continuous)
                 .fill(hovering ? Theme.hoverFill(scheme) : expanded ? Theme.expandedFill(scheme) : .clear)
         )
+        .padding(.bottom, expanded ? 2 : 0) // keeps the expanded block apart from the next row
         .contentShape(Rectangle())
         .onHover { hoveringState = $0 }
         .onTapGesture { withAnimation(.snappy(duration: 0.22)) { expandedState.toggle() } }
@@ -346,7 +346,7 @@ private struct HostIcon: View {
         }
         .frame(width: size, height: size)
         .saturation(running ? 1 : 0)
-        .opacity(running ? 1 : scheme == .dark ? 0.85 : 0.7)
+        .opacity(running ? 1 : scheme == .dark ? 0.85 : 0.8)
         // Status dot punched out of the icon (no halo on hover fills or vibrancy).
         .overlay(alignment: .bottomTrailing) {
             if running {
