@@ -42,6 +42,7 @@ struct TerminalSession: Identifiable, Hashable, Sendable {
     let foregroundLeader: ProcInfo?  // job currently in the foreground (nil = shell idle)
     let hostApp: String?
     let hostAppPID: Int32?
+    let hostBundlePath: String?
     let cwd: String?
     let ports: [Int]
 
@@ -53,7 +54,8 @@ struct TerminalSession: Identifiable, Hashable, Sendable {
     var elapsedSeconds: Int { (foregroundLeader ?? shell).elapsedSeconds }
     /// Folder name of the cwd ("timewave-front"), or the command if unknown / home.
     var projectName: String {
-        guard let cwd, cwd != NSHomeDirectory(), cwd != "/" else { return foregroundLeader?.name ?? shell.name }
+        guard let cwd, cwd != "/" else { return foregroundLeader?.name ?? shell.name }
+        if cwd == NSHomeDirectory() { return "~" }
         let name = (cwd as NSString).lastPathComponent
         return name.count > 22 ? String(name.prefix(21)) + "…" : name
     }
@@ -98,7 +100,7 @@ enum ProcessScanner {
                 return list.first(where: { $0.pid == fg }) ?? list.first(where: { $0.pgid == fg })
             }()
 
-            let (hostName, hostPID) = hostApp(for: shell, allByPID: allByPID)
+            let (hostName, hostPID, hostPath) = hostApp(for: shell, allByPID: allByPID)
             let cwd = workingDirectory(of: leader?.pid ?? shell.pid) ?? workingDirectory(of: shell.pid)
             let sessionPorts = Array(Set(list.flatMap { ports[$0.pid] ?? [] })).sorted()
 
@@ -109,6 +111,7 @@ enum ProcessScanner {
                 foregroundLeader: leader,
                 hostApp: hostName,
                 hostAppPID: hostPID,
+                hostBundlePath: hostPath,
                 cwd: cwd,
                 ports: sessionPorts
             ))
@@ -170,21 +173,21 @@ enum ProcessScanner {
 
     // MARK: - Host app (Terminal, iTerm, Ghostty, VS Code…)
 
-    private static func hostApp(for shell: ProcInfo, allByPID: [Int32: ProcInfo]) -> (String?, Int32?) {
+    private static func hostApp(for shell: ProcInfo, allByPID: [Int32: ProcInfo]) -> (String?, Int32?, String?) {
         var pid = shell.ppid
         for _ in 0..<8 {
             guard pid > 1 else { break }
             if let app = NSRunningApplication(processIdentifier: pid), let name = app.localizedName,
                app.activationPolicy == .regular {
-                return (name, pid)
+                return (name, pid, app.bundleURL?.path)
             }
             guard let parent = allByPID[pid] else { break }
             pid = parent.ppid
         }
         if let parent = allByPID[shell.ppid] {
-            return (parent.name, nil)
+            return (parent.name, nil, nil)
         }
-        return (nil, nil)
+        return (nil, nil, nil)
     }
 
     // MARK: - cwd via libproc

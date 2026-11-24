@@ -6,13 +6,21 @@ import SwiftUI
 struct TerminalBarApp: App {
     @StateObject private var store = SessionStore()
 
+    init() {
+        if let i = CommandLine.arguments.firstIndex(of: "--snapshot"), i + 1 < CommandLine.arguments.count {
+            Snapshot.run(outputDirectory: CommandLine.arguments[i + 1])
+            exit(0)
+        }
+    }
+
     var body: some Scene {
         MenuBarExtra {
-            SessionMenu(store: store)
+            SessionPanel()
+                .environmentObject(store)
         } label: {
             Image(nsImage: MenuBarIcon.make(count: store.busyCount))
         }
-        .menuBarExtraStyle(.menu)
+        .menuBarExtraStyle(.window)
     }
 }
 
@@ -63,8 +71,14 @@ final class SessionStore: ObservableObject {
     var busyCount: Int { sessions.filter(\.isBusy).count }
     var visibleSessions: [TerminalSession] { showIdle ? sessions : sessions.filter(\.isBusy) }
 
-    init() {
+    /// `fixture` = static data for snapshots (no scanning, no timer).
+    init(fixture: [TerminalSession]? = nil) {
         showIdle = UserDefaults.standard.object(forKey: "showIdle") as? Bool ?? true
+        if let fixture {
+            sessions = fixture
+            isScanning = true // blocks refresh()
+            return
+        }
         refresh()
         timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.refresh() }
