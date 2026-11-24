@@ -67,6 +67,12 @@ final class SessionStore: ObservableObject {
 
     private var timer: Timer?
     private var isScanning = false
+    private var rescanPending = false
+    /// The panel is on screen: scan fast and include ports. Closed: scan slowly, skip `lsof`.
+    private var panelOpen = false
+
+    static let openInterval: TimeInterval = 1
+    static let closedInterval: TimeInterval = 5
 
     var busyCount: Int { sessions.filter(\.isBusy).count }
     var visibleSessions: [TerminalSession] { showIdle ? sessions : sessions.filter(\.isBusy) }
@@ -80,20 +86,50 @@ final class SessionStore: ObservableObject {
             return
         }
         refresh()
-        timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.refresh() }
+        schedule()
+        // Fallback in case onDisappear doesn't fire: the panel closes when the app loses focus.
+        NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification,
+                                               object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.setPanelOpen(false) }
         }
     }
 
+    func setPanelOpen(_ open: Bool) {
+        guard open != panelOpen else { return }
+        panelOpen = open
+        schedule()
+        if open { refresh() }
+    }
+
+    private func schedule() {
+        timer?.invalidate()
+        let interval = panelOpen ? Self.openInterval : Self.closedInterval
+        timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.refresh() }
+        }
+        timer?.tolerance = interval * 0.2 // lets macOS batch wakeups
+    }
+
     func refresh() {
-        guard !isScanning else { return }
+        guard !isScanning else { rescanPending = true; return }
         isScanning = true
+        let withPorts = panelOpen
         Task.detached(priority: .utility) {
-            let result = ProcessScanner.scan()
+            let scanned = ProcessScanner.scan(includePorts: withPorts)
             await MainActor.run {
+                var result = scanned
+                if !withPorts {
+                    // Keep the last known ports so chips don't flash when the panel opens.
+                    let known = Dictionary(self.sessions.map { ($0.tty, $0.ports) }, uniquingKeysWith: { a, _ in a })
+                    for i in result.indices { result[i].ports = known[result[i].tty] ?? [] }
+                }
                 self.sessions = result
                 self.lastUpdate = Date()
                 self.isScanning = false
+                if self.rescanPending {
+                    self.rescanPending = false
+                    self.refresh()
+                }
             }
         }
     }

@@ -82,7 +82,8 @@ struct SessionPanel: View {
             footer
         }
         .frame(width: Theme.panelWidth)
-        .onAppear { store.refresh() }
+        .onAppear { store.setPanelOpen(true) }
+        .onDisappear { store.setPanelOpen(false) }
     }
 
     private var header: some View {

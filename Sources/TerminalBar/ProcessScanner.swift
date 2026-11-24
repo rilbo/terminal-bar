@@ -44,7 +44,7 @@ struct TerminalSession: Identifiable, Hashable, Sendable {
     let hostAppPID: Int32?
     let hostBundlePath: String?
     let cwd: String?
-    let ports: [Int]
+    var ports: [Int]
 
     var id: String { tty }
     var isBusy: Bool { foregroundLeader != nil }
@@ -74,11 +74,12 @@ struct TerminalSession: Identifiable, Hashable, Sendable {
 }
 
 enum ProcessScanner {
-    static func scan() -> [TerminalSession] {
+    /// `includePorts: false` skips `lsof` (the costlier half of a scan); sessions then have no ports.
+    static func scan(includePorts: Bool = true) -> [TerminalSession] {
         let procs = readProcesses()
         let ttyProcs = procs.filter { $0.tty != "??" && !$0.tty.isEmpty }
         let allByPID = Dictionary(uniqueKeysWithValues: procs.map { ($0.pid, $0) })
-        let ports = listeningPorts()
+        let ports = includePorts ? listeningPorts() : [:]
 
         let grouped = Dictionary(grouping: ttyProcs, by: \.tty)
         var sessions: [TerminalSession] = []
