@@ -33,11 +33,11 @@ enum MenuBarIcon {
                              accessibilityDescription: "Terminal")?
             .withSymbolConfiguration(config) ?? NSImage()
         let text = count > 0 ? NSAttributedString(string: "\(count)", attributes: [
-            .font: NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .medium),
+            .font: NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .regular),
             .foregroundColor: NSColor.black,
         ]) : nil
 
-        let gap: CGFloat = 4
+        let gap: CGFloat = 3
         let textSize = text?.size() ?? .zero
         let height: CGFloat = 18
         let width = symbol.size.width + (text == nil ? 0 : gap + ceil(textSize.width))

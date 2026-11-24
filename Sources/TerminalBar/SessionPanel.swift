@@ -4,15 +4,23 @@ import SwiftUI
 // MARK: - Design tokens
 
 enum Theme {
-    static let panelWidth: CGFloat = 360
+    static let panelWidth: CGFloat = 372
     static let outerPadding: CGFloat = 6
-    static let rowPadding = EdgeInsets(top: 7, leading: 8, bottom: 7, trailing: 8)
+    static let rowPadding = EdgeInsets(top: 6, leading: 8, bottom: 6, trailing: 8)
     static let rowRadius: CGFloat = 8
+    static let insetRadius: CGFloat = 5
     static let iconSize: CGFloat = 26
     static let running = Color(nsColor: .systemGreen)
-    static let hoverFill = Color.primary.opacity(0.07)
-    static let insetFill = Color.primary.opacity(0.045)
-    static let hairline = Color.primary.opacity(0.08)
+    static let hairline = Color.primary.opacity(0.1)
+    static let hairlineWidth: CGFloat = 0.5
+
+    static func hoverFill(_ scheme: ColorScheme) -> Color { .primary.opacity(scheme == .dark ? 0.09 : 0.07) }
+    static func expandedFill(_ scheme: ColorScheme) -> Color { .primary.opacity(scheme == .dark ? 0.055 : 0.04) }
+    static func insetFill(_ scheme: ColorScheme) -> Color { .primary.opacity(scheme == .dark ? 0.05 : 0.035) }
+    static func chipText(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(red: 0.55, green: 0.76, blue: 1.0) : .accentColor
+    }
+    static func chipFill(_ scheme: ColorScheme) -> Color { .accentColor.opacity(scheme == .dark ? 0.22 : 0.1) }
 }
 
 /// Lets the snapshot tool force hover/expanded states.
@@ -40,7 +48,7 @@ struct SessionPanel: View {
 
         VStack(spacing: 0) {
             header
-            Rectangle().fill(Theme.hairline).frame(height: 1)
+            Rectangle().fill(Theme.hairline).frame(height: Theme.hairlineWidth)
 
             if busy.isEmpty && (idle.isEmpty || !store.showIdle) {
                 emptyState
@@ -53,7 +61,7 @@ struct SessionPanel: View {
                         }
                         if store.showIdle && !idle.isEmpty {
                             SectionHeader(title: "Inactifs", count: idle.count)
-                                .padding(.top, busy.isEmpty ? 0 : 6)
+                                .padding(.top, busy.isEmpty ? 0 : 10)
                             ForEach(idle) { IdleRow(session: $0) }
                         }
                     }
@@ -63,7 +71,7 @@ struct SessionPanel: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
 
-            Rectangle().fill(Theme.hairline).frame(height: 1)
+            Rectangle().fill(Theme.hairline).frame(height: Theme.hairlineWidth)
             footer
         }
         .frame(width: Theme.panelWidth)
@@ -74,7 +82,7 @@ struct SessionPanel: View {
         HStack(alignment: .center, spacing: 8) {
             VStack(alignment: .leading, spacing: 1) {
                 Text("Terminaux")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 14, weight: .semibold))
                 Text(summary)
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
@@ -90,7 +98,8 @@ struct SessionPanel: View {
             .foregroundStyle(.secondary)
             .help("Rafraîchir")
         }
-        .padding(.horizontal, 14)
+        .padding(.leading, 14)
+        .padding(.trailing, 8)
         .padding(.vertical, 10)
     }
 
@@ -103,18 +112,20 @@ struct SessionPanel: View {
     private var emptyState: some View {
         VStack(spacing: 8) {
             Image(systemName: "terminal")
-                .font(.system(size: 22, weight: .light))
+                .font(.system(size: 24, weight: .regular))
                 .foregroundStyle(.tertiary)
+                .padding(.bottom, 2)
             Text("Aucune commande en cours")
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.secondary)
+                .font(.system(size: 13, weight: .semibold))
             Text("Les serveurs et scripts lancés dans un terminal apparaîtront ici.")
                 .font(.system(size: 11))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
+                .lineSpacing(1.5)
                 .multilineTextAlignment(.center)
         }
         .padding(.horizontal, 32)
-        .padding(.vertical, 28)
+        .padding(.top, 32)
+        .padding(.bottom, 30)
         .frame(maxWidth: .infinity)
     }
 
@@ -125,7 +136,7 @@ struct SessionPanel: View {
                 Toggle("Lancer au démarrage", isOn: $store.launchAtLogin)
             } label: {
                 Image(systemName: "gearshape")
-                    .font(.system(size: 12))
+                    .font(.system(size: 13))
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
@@ -146,7 +157,8 @@ struct SessionPanel: View {
             .foregroundStyle(.secondary)
             .keyboardShortcut("q")
         }
-        .padding(.horizontal, 14)
+        .padding(.leading, 10)
+        .padding(.trailing, 14)
         .padding(.vertical, 8)
     }
 }
@@ -158,7 +170,7 @@ private struct SectionHeader: View {
     var body: some View {
         HStack(spacing: 5) {
             Text(title)
-            Text("\(count)").foregroundStyle(.tertiary)
+            Text("\(count)").fontWeight(.regular).foregroundStyle(.secondary)
         }
         .font(.system(size: 11, weight: .semibold))
         .foregroundStyle(.secondary)
@@ -173,6 +185,7 @@ private struct SectionHeader: View {
 struct SessionRow: View {
     @EnvironmentObject private var store: SessionStore
     @Environment(\.snapshotState) private var snapshot
+    @Environment(\.colorScheme) private var scheme
     let session: TerminalSession
     @State private var hoveringState = false
     @State private var expandedState = false
@@ -198,9 +211,8 @@ struct SessionRow: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                ZStack(alignment: .trailing) {
-                    trailingInfo.opacity(hovering ? 0 : 1)
-                    actions.opacity(hovering ? 1 : 0)
+                Group {
+                    if hovering { actions } else { trailingInfo }
                 }
                 .fixedSize()
             }
@@ -213,7 +225,7 @@ struct SessionRow: View {
         .padding(Theme.rowPadding)
         .background(
             RoundedRectangle(cornerRadius: Theme.rowRadius, style: .continuous)
-                .fill(hovering || expanded ? Theme.hoverFill : .clear)
+                .fill(hovering ? Theme.hoverFill(scheme) : expanded ? Theme.expandedFill(scheme) : .clear)
         )
         .contentShape(Rectangle())
         .onHover { hoveringState = $0 }
@@ -222,17 +234,23 @@ struct SessionRow: View {
     }
 
     private var trailingInfo: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 5) {
             ForEach(session.ports.prefix(2), id: \.self) { PortChip(port: $0) }
             if session.ports.count > 2 {
                 Text("+\(session.ports.count - 2)")
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.tertiary)
+                    .font(.system(size: 11, weight: .medium).monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 2.5)
+                    .background(Capsule().fill(Color.primary.opacity(0.06)))
             }
             Text(formatDuration(session.elapsedSeconds))
                 .font(.system(size: 11).monospacedDigit())
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .fixedSize()
                 .frame(minWidth: 34, alignment: .trailing)
+                .padding(.leading, 1)
         }
     }
 
@@ -248,7 +266,7 @@ struct SessionRow: View {
                     NSWorkspace.shared.open(URL(fileURLWithPath: cwd))
                 }
             }
-            RowIconButton(symbol: "stop.fill", help: "Interrompre (Ctrl-C)") { store.signal(session, SIGINT) }
+            RowIconButton(symbol: "stop", help: "Interrompre (Ctrl-C)") { store.signal(session, SIGINT) }
             RowIconButton(symbol: "xmark", help: "Forcer l'arrêt (SIGKILL)", role: .destructive) {
                 store.signal(session, SIGKILL)
             }
@@ -260,29 +278,32 @@ struct SessionRow: View {
 
 private struct IdleRow: View {
     let session: TerminalSession
+    @Environment(\.colorScheme) private var scheme
     @State private var hovering = false
 
     var body: some View {
         HStack(spacing: 10) {
             HostIcon(session: session, size: 18, running: false)
                 .frame(width: Theme.iconSize)
-            Text(session.projectName)
-                .font(.system(size: 12))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-            Text(session.shell.name)
-                .font(.system(size: 11, design: .monospaced))
-                .foregroundStyle(.tertiary)
+            HStack(spacing: 6) {
+                Text(session.projectName)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Text(session.shell.name)
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(.tertiary)
+            }
             Spacer()
             Text(formatDuration(session.elapsedSeconds))
                 .font(.system(size: 11).monospacedDigit())
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
         .background(
             RoundedRectangle(cornerRadius: Theme.rowRadius, style: .continuous)
-                .fill(hovering ? Theme.hoverFill : .clear)
+                .fill(hovering ? Theme.hoverFill(scheme) : .clear)
         )
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
@@ -314,13 +335,21 @@ private struct HostIcon: View {
         .frame(width: size, height: size)
         .saturation(running ? 1 : 0)
         .opacity(running ? 1 : 0.7)
+        // Status dot punched out of the icon (no halo on hover fills or vibrancy).
+        .overlay(alignment: .bottomTrailing) {
+            if running {
+                Circle().frame(width: 11, height: 11)
+                    .offset(x: 1.5 + 1.5, y: 1.5 + 1.5)
+                    .blendMode(.destinationOut)
+            }
+        }
+        .compositingGroup()
         .overlay(alignment: .bottomTrailing) {
             if running {
                 Circle()
                     .fill(Theme.running)
-                    .frame(width: 9, height: 9)
-                    .overlay(Circle().strokeBorder(Color(nsColor: .windowBackgroundColor), lineWidth: 2).padding(-2))
-                    .offset(x: 2, y: 2)
+                    .frame(width: 8, height: 8)
+                    .offset(x: 1.5, y: 1.5)
             }
         }
         .help(session.hostApp ?? "")
@@ -329,17 +358,18 @@ private struct HostIcon: View {
 
 private struct PortChip: View {
     let port: Int
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         Button {
             if let url = URL(string: "http://localhost:\(port)") { NSWorkspace.shared.open(url) }
         } label: {
             Text(":" + String(port))
-                .font(.system(size: 10.5, weight: .medium, design: .monospaced))
-                .foregroundStyle(Color.accentColor)
+                .font(.system(size: 11, weight: .medium).monospacedDigit())
+                .foregroundStyle(Theme.chipText(scheme))
                 .padding(.horizontal, 6)
-                .padding(.vertical, 2)
-                .background(Capsule().fill(Color.accentColor.opacity(0.12)))
+                .padding(.vertical, 2.5)
+                .background(Capsule().fill(Theme.chipFill(scheme)))
         }
         .buttonStyle(.plain)
         .help("Ouvrir http://localhost:\(port)")
@@ -354,14 +384,15 @@ private struct RowIconButton: View {
     @State private var hovering = false
 
     var body: some View {
+        let destructive = role == .destructive
         Button(role: role, action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(role == .destructive ? Color(nsColor: .systemRed) : .secondary)
+                .font(.system(size: 12, weight: .regular))
+                .foregroundStyle(destructive && hovering ? Color(nsColor: .systemRed) : .secondary)
                 .frame(width: 24, height: 24)
                 .background(
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(hovering ? Color.primary.opacity(0.08) : .clear)
+                        .fill(hovering ? (destructive ? Color(nsColor: .systemRed).opacity(0.12) : Color.primary.opacity(0.08)) : .clear)
                 )
                 .contentShape(Rectangle())
         }
@@ -373,6 +404,7 @@ private struct RowIconButton: View {
 
 private struct ProcessTree: View {
     @EnvironmentObject private var store: SessionStore
+    @Environment(\.colorScheme) private var scheme
     let session: TerminalSession
 
     var body: some View {
@@ -381,20 +413,20 @@ private struct ProcessTree: View {
                 let depth = session.depth(of: proc)
                 HStack(spacing: 8) {
                     Text(proc.shortCommand)
-                        .font(.system(size: 10.5, design: .monospaced))
+                        .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(depth == 0 ? .secondary : .primary)
                         .lineLimit(1)
                         .truncationMode(.tail)
-                        .padding(.leading, CGFloat(depth) * 10)
+                        .padding(.leading, CGFloat(depth) * 8)
                         .help(proc.args)
                     Spacer(minLength: 8)
                     Text(formatMemory(proc.rssKB))
-                        .font(.system(size: 10.5).monospacedDigit())
-                        .foregroundStyle(.tertiary)
+                        .font(.system(size: 11).monospacedDigit())
+                        .foregroundStyle(.secondary)
                     Text(String(proc.pid))
-                        .font(.system(size: 10.5).monospacedDigit())
+                        .font(.system(size: 11).monospacedDigit())
                         .foregroundStyle(.tertiary)
-                        .frame(width: 40, alignment: .trailing)
+                        .frame(width: 44, alignment: .trailing)
                 }
                 .padding(.vertical, 2.5)
                 .contextMenu {
@@ -407,7 +439,12 @@ private struct ProcessTree: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .background(
-            RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.insetFill)
+            RoundedRectangle(cornerRadius: Theme.insetRadius, style: .continuous)
+                .fill(Theme.insetFill(scheme))
+                .overlay(
+                    RoundedRectangle(cornerRadius: Theme.insetRadius, style: .continuous)
+                        .strokeBorder(Theme.hairline, lineWidth: Theme.hairlineWidth)
+                )
         )
     }
 }
