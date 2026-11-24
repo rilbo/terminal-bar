@@ -14,11 +14,11 @@ enum Theme {
     static let hairline = Color.primary.opacity(0.1)
     static let hairlineWidth: CGFloat = 0.5
 
-    static func hoverFill(_ scheme: ColorScheme) -> Color { .primary.opacity(scheme == .dark ? 0.09 : 0.07) }
+    static func hoverFill(_ scheme: ColorScheme) -> Color { .primary.opacity(scheme == .dark ? 0.12 : 0.07) }
     static func expandedFill(_ scheme: ColorScheme) -> Color { .primary.opacity(scheme == .dark ? 0.055 : 0.04) }
-    static func insetFill(_ scheme: ColorScheme) -> Color { .primary.opacity(scheme == .dark ? 0.05 : 0.035) }
+    static func insetFill(_ scheme: ColorScheme) -> Color { scheme == .dark ? .black.opacity(0.18) : .primary.opacity(0.035) }
     static func chipText(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(red: 0.55, green: 0.76, blue: 1.0) : .accentColor
+        scheme == .dark ? Color(red: 0.55, green: 0.76, blue: 1.0) : Color(red: 0.0, green: 0.34, blue: 0.72)
     }
     static func chipFill(_ scheme: ColorScheme) -> Color { .accentColor.opacity(scheme == .dark ? 0.22 : 0.1) }
 }
@@ -90,7 +90,7 @@ struct SessionPanel: View {
             Spacer()
             Button { store.refresh() } label: {
                 Image(systemName: "arrow.clockwise")
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: 13, weight: .regular))
                     .frame(width: 24, height: 24)
                     .contentShape(Rectangle())
             }
@@ -122,6 +122,7 @@ struct SessionPanel: View {
                 .foregroundStyle(.secondary)
                 .lineSpacing(1.5)
                 .multilineTextAlignment(.center)
+                .frame(maxWidth: 220)
         }
         .padding(.horizontal, 32)
         .padding(.top, 32)
@@ -149,7 +150,7 @@ struct SessionPanel: View {
             Button { NSApp.terminate(nil) } label: {
                 HStack(spacing: 6) {
                     Text("Quitter")
-                    Text("⌘Q").foregroundStyle(.tertiary)
+                    Text("⌘Q").foregroundStyle(.secondary)
                 }
                 .font(.system(size: 11))
             }
@@ -223,6 +224,7 @@ struct SessionRow: View {
             }
         }
         .padding(Theme.rowPadding)
+        .padding(.bottom, expanded ? 2 : 0)
         .background(
             RoundedRectangle(cornerRadius: Theme.rowRadius, style: .continuous)
                 .fill(hovering ? Theme.hoverFill(scheme) : expanded ? Theme.expandedFill(scheme) : .clear)
@@ -249,8 +251,7 @@ struct SessionRow: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .fixedSize()
-                .frame(minWidth: 34, alignment: .trailing)
-                .padding(.leading, 1)
+                .frame(minWidth: 47, alignment: .trailing)
         }
     }
 
@@ -266,11 +267,12 @@ struct SessionRow: View {
                     NSWorkspace.shared.open(URL(fileURLWithPath: cwd))
                 }
             }
-            RowIconButton(symbol: "stop", help: "Interrompre (Ctrl-C)") { store.signal(session, SIGINT) }
+            RowIconButton(symbol: "stop.circle", help: "Interrompre (Ctrl-C)") { store.signal(session, SIGINT) }
             RowIconButton(symbol: "xmark", help: "Forcer l'arrêt (SIGKILL)", role: .destructive) {
                 store.signal(session, SIGKILL)
             }
         }
+        .padding(.trailing, -6) // glyphs end on the 14pt content edge
     }
 }
 
@@ -292,7 +294,7 @@ private struct IdleRow: View {
                     .lineLimit(1)
                 Text(session.shell.name)
                     .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
             }
             Spacer()
             Text(formatDuration(session.elapsedSeconds))
@@ -316,6 +318,7 @@ private struct IdleRow: View {
 // MARK: - Pieces
 
 private struct HostIcon: View {
+    @Environment(\.colorScheme) private var scheme
     let session: TerminalSession
     let size: CGFloat
     let running: Bool
@@ -334,7 +337,7 @@ private struct HostIcon: View {
         }
         .frame(width: size, height: size)
         .saturation(running ? 1 : 0)
-        .opacity(running ? 1 : 0.7)
+        .opacity(running ? 1 : scheme == .dark ? 0.85 : 0.7)
         // Status dot punched out of the icon (no halo on hover fills or vibrancy).
         .overlay(alignment: .bottomTrailing) {
             if running {
@@ -411,7 +414,7 @@ private struct ProcessTree: View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(session.processes) { proc in
                 let depth = session.depth(of: proc)
-                HStack(spacing: 8) {
+                HStack(spacing: 6) {
                     Text(proc.shortCommand)
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(depth == 0 ? .secondary : .primary)
@@ -419,13 +422,13 @@ private struct ProcessTree: View {
                         .truncationMode(.tail)
                         .padding(.leading, CGFloat(depth) * 8)
                         .help(proc.args)
-                    Spacer(minLength: 8)
+                    Spacer(minLength: 2)
                     Text(formatMemory(proc.rssKB))
                         .font(.system(size: 11).monospacedDigit())
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.primary)
                     Text(String(proc.pid))
                         .font(.system(size: 11).monospacedDigit())
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
                         .frame(width: 44, alignment: .trailing)
                 }
                 .padding(.vertical, 2.5)
@@ -436,7 +439,7 @@ private struct ProcessTree: View {
                 }
             }
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 8)
         .padding(.vertical, 6)
         .background(
             RoundedRectangle(cornerRadius: Theme.insetRadius, style: .continuous)
