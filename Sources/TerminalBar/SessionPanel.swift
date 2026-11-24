@@ -19,6 +19,8 @@ enum Theme {
     static func insetFill(_ scheme: ColorScheme) -> Color { scheme == .dark ? .black.opacity(0.18) : .primary.opacity(0.035) }
     /// Small metadata (commands, durations, PIDs, action glyphs): a touch darker than .secondary in light mode.
     static func meta(_ scheme: ColorScheme) -> Color { scheme == .dark ? Color.secondary : Color.primary.opacity(0.7) }
+    /// Quiet labels (header summary, section titles, idle metadata): slightly firmer than .secondary in light mode.
+    static func subtle(_ scheme: ColorScheme) -> Color { scheme == .dark ? Color.secondary : Color.primary.opacity(0.62) }
     /// Neutral utility glyphs (row actions, refresh, settings).
     static func glyph(_ scheme: ColorScheme) -> Color { .primary.opacity(scheme == .dark ? 0.76 : 0.7) }
     static func chipText(_ scheme: ColorScheme) -> Color {
@@ -90,7 +92,7 @@ struct SessionPanel: View {
                     .font(.system(size: 14, weight: .semibold))
                 Text(summary)
                     .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.subtle(scheme))
             }
             Spacer()
             Button { store.refresh() } label: {
@@ -171,16 +173,17 @@ struct SessionPanel: View {
 }
 
 private struct SectionHeader: View {
+    @Environment(\.colorScheme) private var scheme
     let title: String
     let count: Int
 
     var body: some View {
         HStack(spacing: 5) {
             Text(title)
-            Text("\(count)").fontWeight(.regular).foregroundStyle(.secondary)
+            Text("\(count)").fontWeight(.regular)
         }
         .font(.system(size: 11, weight: .semibold))
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Theme.subtle(scheme))
         .padding(.horizontal, 8)
         .padding(.top, 6)
         .padding(.bottom, 3)
@@ -257,7 +260,7 @@ struct SessionRow: View {
                 .foregroundStyle(Theme.meta(scheme))
                 .lineLimit(1)
                 .fixedSize()
-                .frame(minWidth: 47, alignment: .trailing)
+                .frame(minWidth: 50, alignment: .trailing)
         }
     }
 
@@ -300,12 +303,12 @@ private struct IdleRow: View {
                     .lineLimit(1)
                 Text(session.shell.name)
                     .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.subtle(scheme))
             }
             Spacer()
             Text(formatDuration(session.elapsedSeconds))
                 .font(.system(size: 11).monospacedDigit())
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.subtle(scheme))
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
@@ -397,7 +400,7 @@ private struct RowIconButton: View {
         let destructive = role == .destructive
         Button(role: role, action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 12, weight: .regular))
+                .font(.system(size: 12, weight: symbol == "stop.circle" ? .light : .regular))
                 .foregroundStyle(destructive && hovering ? Color(nsColor: .systemRed) : Theme.glyph(scheme))
                 .frame(width: 24, height: 24)
                 .background(
