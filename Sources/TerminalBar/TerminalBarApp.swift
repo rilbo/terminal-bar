@@ -3,24 +3,29 @@ import ServiceManagement
 import SwiftUI
 
 @main
-struct TerminalBarApp: App {
-    @StateObject private var store = SessionStore()
-
-    init() {
+enum TerminalBarApp {
+    @MainActor
+    static func main() {
         if let i = CommandLine.arguments.firstIndex(of: "--snapshot"), i + 1 < CommandLine.arguments.count {
             Snapshot.run(outputDirectory: CommandLine.arguments[i + 1])
             exit(0)
         }
+        let app = NSApplication.shared
+        let delegate = AppDelegate()
+        app.delegate = delegate
+        app.setActivationPolicy(.accessory)
+        withExtendedLifetime(delegate) { app.run() }
     }
+}
 
-    var body: some Scene {
-        MenuBarExtra {
-            SessionPanel()
-                .environmentObject(store)
-        } label: {
-            Image(nsImage: MenuBarIcon.make(count: store.busyCount))
-        }
-        .menuBarExtraStyle(.window)
+/// Plain AppKit entry point: the status item and panel are owned by `StatusBarController`
+/// (custom panel so we control the gap under the menu bar and the corner radius).
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var controller: StatusBarController?
+
+    @MainActor
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        controller = StatusBarController(store: SessionStore())
     }
 }
 
@@ -87,11 +92,6 @@ final class SessionStore: ObservableObject {
         }
         refresh()
         schedule()
-        // Fallback in case onDisappear doesn't fire: the panel closes when the app loses focus.
-        NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification,
-                                               object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.setPanelOpen(false) }
-        }
     }
 
     func setPanelOpen(_ open: Bool) {

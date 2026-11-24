@@ -119,7 +119,7 @@ private struct SnapshotScene<Panel: View>: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 6) {
+        VStack(alignment: .trailing, spacing: StatusBarController.gapBelowMenuBar) {
             HStack(spacing: 18) {
                 Spacer()
                 Image(nsImage: MenuBarIcon.make(count: count))
@@ -137,12 +137,12 @@ private struct SnapshotScene<Panel: View>: View {
 
             panel
                 .background(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    RoundedRectangle(cornerRadius: StatusBarController.cornerRadius, style: .continuous)
                         .fill(Color(nsColor: .windowBackgroundColor))
                 )
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: StatusBarController.cornerRadius, style: .continuous))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    RoundedRectangle(cornerRadius: StatusBarController.cornerRadius, style: .continuous)
                         .strokeBorder(Color.primary.opacity(scheme == .dark ? 0.18 : 0.1), lineWidth: 1)
                 )
                 .padding(.trailing, 150)
