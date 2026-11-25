@@ -10,6 +10,13 @@ enum TerminalBarApp {
             Snapshot.run(outputDirectory: CommandLine.arguments[i + 1])
             exit(0)
         }
+        if CommandLine.arguments.contains("--dump") { // print what the panel would list
+            for s in ProcessScanner.scan() {
+                let kind = s.isBackground ? "bg  " : s.isBusy ? "busy" : "idle"
+                print(kind, s.projectName, "|", s.title, "|", s.launcher ?? s.hostApp ?? "-", "|", s.ports, "|", formatDuration(s.elapsedSeconds))
+            }
+            exit(0)
+        }
         let app = NSApplication.shared
         let delegate = AppDelegate()
         app.delegate = delegate
@@ -75,6 +82,7 @@ final class SessionStore: ObservableObject {
     private var rescanPending = false
     /// The panel is on screen: scan fast and include ports. Closed: scan slowly, skip `lsof`.
     private var panelOpen = false
+    private var closedScans = 0
 
     static let openInterval: TimeInterval = 1
     static let closedInterval: TimeInterval = 5
@@ -113,7 +121,10 @@ final class SessionStore: ObservableObject {
     func refresh() {
         guard !isScanning else { rescanPending = true; return }
         isScanning = true
-        let withPorts = panelOpen
+        // Ports (and background jobs, found through them) every scan while the panel is open,
+        // every 3rd scan (~15s) while closed.
+        closedScans = panelOpen ? 0 : closedScans + 1
+        let withPorts = panelOpen || closedScans % 3 == 1
         Task.detached(priority: .utility) {
             let scanned = ProcessScanner.scan(includePorts: withPorts)
             await MainActor.run {
@@ -122,6 +133,7 @@ final class SessionStore: ObservableObject {
                     // Keep the last known ports so chips don't flash when the panel opens.
                     let known = Dictionary(self.sessions.map { ($0.tty, $0.ports) }, uniquingKeysWith: { a, _ in a })
                     for i in result.indices { result[i].ports = known[result[i].tty] ?? [] }
+                    result += self.sessions.filter(\.isBackground) // refreshed on the next lsof scan
                 }
                 self.sessions = result
                 self.lastUpdate = Date()
@@ -136,6 +148,12 @@ final class SessionStore: ObservableObject {
 
     /// Signal the whole foreground job (like the terminal does for Ctrl-C).
     func signal(_ session: TerminalSession, _ sig: Int32) {
+        if session.isBackground {
+            // No terminal job control here: signal the whole tree, children first.
+            for p in session.processes.reversed() { kill(p.pid, sig) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.refresh() }
+            return
+        }
         guard let leader = session.foregroundLeader else { return }
         if kill(-leader.pgid, sig) != 0 { kill(leader.pid, sig) }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.refresh() }
@@ -147,6 +165,7 @@ final class SessionStore: ObservableObject {
     }
 
     func closeSession(_ session: TerminalSession) {
+        if session.isBackground { return signal(session, SIGTERM) }
         kill(session.shell.pid, SIGHUP)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.refresh() }
     }

@@ -50,14 +50,15 @@ struct SessionPanel: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        let busy = store.sessions.filter(\.isBusy)
+        let busy = store.sessions.filter { $0.isBusy && !$0.isBackground }
+        let background = store.sessions.filter(\.isBackground)
         let idle = store.sessions.filter { !$0.isBusy }
 
         VStack(spacing: 0) {
             header
             Rectangle().fill(Theme.hairline).frame(height: Theme.hairlineWidth)
 
-            if busy.isEmpty && (idle.isEmpty || !store.showIdle) {
+            if busy.isEmpty && background.isEmpty && (idle.isEmpty || !store.showIdle) {
                 emptyState
             } else {
                 ScrollView {
@@ -66,9 +67,15 @@ struct SessionPanel: View {
                             SectionHeader(title: "En cours", count: busy.count)
                             ForEach(busy) { SessionRow(session: $0) }
                         }
+                        if !background.isEmpty {
+                            SectionHeader(title: "Arrière-plan", count: background.count)
+                                .padding(.top, busy.isEmpty ? 0 : 8)
+                                .help("Serveurs sans terminal : lancés par un agent IA ou détachés")
+                            ForEach(background) { SessionRow(session: $0) }
+                        }
                         if store.showIdle && !idle.isEmpty {
                             SectionHeader(title: "Inactifs", count: idle.count)
-                                .padding(.top, busy.isEmpty ? 0 : 8)
+                                .padding(.top, busy.isEmpty && background.isEmpty ? 0 : 8)
                             ForEach(idle) { IdleRow(session: $0) }
                         }
                     }
@@ -207,9 +214,19 @@ struct SessionRow: View {
                 HostIcon(session: session, size: Theme.iconSize, running: true)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(session.projectName)
-                        .font(.system(size: 13, weight: .medium))
-                        .lineLimit(1)
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(session.projectName)
+                            .font(.system(size: 13, weight: .medium))
+                            .lineLimit(1)
+                        if session.isBackground {
+                            Text(session.launcher.map { "via \($0)" } ?? "détaché")
+                                .font(.system(size: 11))
+                                .foregroundStyle(Theme.subtle(scheme))
+                                .lineLimit(1)
+                                .help(session.launcher.map { "Lancé par \($0), sans terminal" }
+                                      ?? "Processus détaché de son terminal")
+                        }
+                    }
                     Text(session.title)
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(Theme.meta(scheme))
@@ -275,7 +292,9 @@ struct SessionRow: View {
                     NSWorkspace.shared.open(URL(fileURLWithPath: cwd))
                 }
             }
-            RowIconButton(symbol: "stop.circle", help: "Interrompre (Ctrl-C)") { store.signal(session, SIGINT) }
+            RowIconButton(symbol: "stop.circle", help: session.isBackground ? "Arrêter (SIGTERM)" : "Interrompre (Ctrl-C)") {
+                store.signal(session, session.isBackground ? SIGTERM : SIGINT)
+            }
             RowIconButton(symbol: "xmark", help: "Forcer l'arrêt (SIGKILL)", role: .destructive) {
                 store.signal(session, SIGKILL)
             }
@@ -487,7 +506,9 @@ private struct SessionContextMenu: View {
         }
         Button("Copier la commande") { copy(session.foregroundLeader?.args ?? session.shell.args) }
         Divider()
-        Button("Fermer la session (SIGHUP)") { store.closeSession(session) }
+        if !session.isBackground {
+            Button("Fermer la session (SIGHUP)") { store.closeSession(session) }
+        }
     }
 }
 

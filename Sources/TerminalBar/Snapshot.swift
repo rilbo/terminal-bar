@@ -87,6 +87,13 @@ enum Snapshot {
                 cwd: cwd.isEmpty ? home : "\(home)/Code/\(cwd)", ports: ports)
         }
 
+        var agentJob = session("bg", cwd: "storefront", app: ("T3 Code", t3), shellAge: 260,
+                               job: [("mise run dev", 2_400), ("node vite dev", 150_000)], jobAge: 260, ports: [5174, 9292])
+        agentJob = TerminalSession(tty: "bg-1", shell: agentJob.processes[1], processes: Array(agentJob.processes.dropFirst()),
+                                   foregroundLeader: agentJob.processes[1], hostApp: "T3 Code", hostAppPID: 999,
+                                   hostBundlePath: agentJob.hostBundlePath, cwd: agentJob.cwd, ports: agentJob.ports,
+                                   isBackground: true, launcher: "Claude")
+
         return [
             session("ttys002", cwd: "acme-web", app: ("T3 Code", t3), shellAge: 30_000,
                     job: [("pnpm dev", 6_000), ("node /Users/dev/acme-web/node_modules/.bin/vite", 182_000),
@@ -99,6 +106,7 @@ enum Snapshot {
                     job: [("flutter run -d \"iPhone 17 Pro\"", 3_600), ("dart run", 412_000)], jobAge: 2_890),
             session("ttys007", cwd: "docs", app: ("Visual Studio Code", vscode), shellAge: 900,
                     job: [("npm run dev", 3_200), ("node astro dev", 240_000)], jobAge: 312, ports: [4321, 9229, 24678]),
+            agentJob,
             session("ttys001", cwd: "marketing-site", app: ("Warp", warp), shellAge: 101_000),
             session("ttys003", cwd: "", app: ("T3 Code", t3), shellAge: 1_320),
             session("ttys006", cwd: "billing-api", app: ("T3 Code", t3), shellAge: 260_000),

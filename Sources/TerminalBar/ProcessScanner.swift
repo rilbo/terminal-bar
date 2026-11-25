@@ -45,6 +45,10 @@ struct TerminalSession: Identifiable, Hashable, Sendable {
     let hostBundlePath: String?
     let cwd: String?
     var ports: [Int]
+    /// Dev server running with no terminal (started by an AI agent, or detached).
+    var isBackground = false
+    /// Who started a background job ("Claude Code", "Codex"…), nil if detached.
+    var launcher: String? = nil
 
     var id: String { tty }
     var isBusy: Bool { foregroundLeader != nil }
@@ -118,10 +122,81 @@ enum ProcessScanner {
             ))
         }
 
-        return sessions.sorted {
+        sessions.sort {
             if $0.isBusy != $1.isBusy { return $0.isBusy }
             return $0.tty.localizedStandardCompare($1.tty) == .orderedAscending
         }
+        // Background jobs are found through their listening ports, so they need `lsof`.
+        if includePorts {
+            sessions += backgroundSessions(procs: procs, allByPID: allByPID, ports: ports)
+        }
+        return sessions
+    }
+
+    // MARK: - Background dev servers (no TTY)
+
+    /// Parent process names of coding agents that run commands without a terminal.
+    static let agents: [String: String] = [
+        "claude": "Claude", "codex": "Codex", "opencode": "OpenCode",
+        "cursor-agent": "Cursor", "gemini": "Gemini", "amp": "Amp", "aider": "Aider",
+    ]
+    private static let shells: Set<String> = ["sh", "zsh", "bash", "fish", "dash"]
+
+    /// Processes with no terminal that listen on a TCP port and run inside a folder of the
+    /// user's home (dev servers). Grouped by the command that started them.
+    private static func backgroundSessions(procs: [ProcInfo], allByPID: [Int32: ProcInfo],
+                                           ports: [Int32: [Int]]) -> [TerminalSession] {
+        let home = NSHomeDirectory()
+        let me = ProcessInfo.processInfo.processIdentifier
+        let children = Dictionary(grouping: procs, by: \.ppid)
+        var seenRoots = Set<Int32>()
+        var result: [TerminalSession] = []
+
+        for pid in ports.keys.sorted() {
+            guard let proc = allByPID[pid], proc.tty == "??", proc.pid != me else { continue }
+            let exe = String(proc.args.split(separator: " ").first ?? "")
+            // Skip apps, system services and simulators.
+            guard !exe.contains(".app/"), !exe.hasPrefix("/System/"), !exe.hasPrefix("/usr/"),
+                  !exe.contains("/Library/") else { continue }
+            guard let cwd = workingDirectory(of: pid), cwd.hasPrefix(home + "/") else { continue }
+
+            // Climb to the command that was launched (stop at launchd, an app or an agent).
+            var root = proc
+            while let parent = allByPID[root.ppid], parent.pid > 1, parent.tty == "??",
+                  !parent.args.contains(".app/"), agents[parent.name] == nil {
+                root = parent
+            }
+            guard seenRoots.insert(root.pid).inserted else { continue }
+
+            var tree: [ProcInfo] = []
+            func visit(_ p: ProcInfo) {
+                tree.append(p)
+                for c in (children[p.pid] ?? []).sorted(by: { $0.pid < $1.pid }) { visit(c) }
+            }
+            visit(root)
+
+            // Show the real command, not the `zsh -c …` wrapper an agent runs it through.
+            var leader = root
+            while shells.contains(leader.name),
+                  let child = (children[leader.pid] ?? []).min(by: { $0.pid < $1.pid }) {
+                leader = child
+            }
+
+            let launcherProc = allByPID[root.ppid]
+            let launcher = launcherProc.flatMap { agents[$0.name] }
+            let (hostName, hostPID, hostPath) = root.ppid > 1
+                ? hostApp(for: root, allByPID: allByPID) : (nil, nil, nil)
+            let treePIDs = Set(tree.map(\.pid))
+            let sessionPorts = Array(Set(treePIDs.flatMap { ports[$0] ?? [] })).sorted()
+
+            result.append(TerminalSession(
+                tty: "bg-\(root.pid)", shell: root, processes: tree, foregroundLeader: leader,
+                hostApp: hostPID == nil ? nil : hostName, hostAppPID: hostPID, hostBundlePath: hostPath,
+                cwd: workingDirectory(of: leader.pid) ?? cwd, ports: sessionPorts,
+                isBackground: true, launcher: launcher
+            ))
+        }
+        return result.sorted { $0.elapsedSeconds < $1.elapsedSeconds }
     }
 
     // MARK: - ps
