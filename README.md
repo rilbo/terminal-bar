@@ -12,7 +12,7 @@ A macOS menu bar app that lists every open terminal session (Terminal, iTerm, Wa
 
 ## Install
 
-Requires macOS 13 or later (Apple Silicon or Intel).
+Requires macOS 13 or later (Apple Silicon or Intel). Available in English and French.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/rilbo/terminal-bar/main/scripts/install.sh | sh

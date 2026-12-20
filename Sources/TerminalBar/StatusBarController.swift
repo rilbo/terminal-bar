@@ -97,7 +97,7 @@ final class StatusBarController: NSObject {
             if event.keyCode == 53 { Task { @MainActor in self?.close() }; return nil }
             return event
         }) { eventMonitors.append(m) }
-        // Jumping to a terminal ("Afficher dans…") closes it too.
+        // Jumping to a terminal ("Show in…") closes it too.
         activationObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
         ) { [weak self] note in

@@ -1,9 +1,9 @@
 // Renders video.html frame by frame with the system Chrome, then encodes with ffmpeg.
-//   node render.mjs                 → ../assets/terminal-bar-demo.mp4 and ../assets/demo.gif
+//   node render.mjs                 → ../assets/terminal-bar-demo.mp4 (with music.wav) and ../assets/demo.gif
 //   node render.mjs --still 12.5    → still.png at t = 12.5 s (for checking a moment)
 //   node render.mjs --social        → ../assets/social-preview.png from social.html
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -50,7 +50,11 @@ try {
 
     const ff = a => execFileSync('ffmpeg', ['-loglevel', 'error', '-y', ...a], { stdio: 'inherit' });
     const input = ['-framerate', String(FPS), '-i', join(dir, 'f%05d.png')];
-    ff([...input, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', '-preset', 'slow',
+    // Soundtrack from music.mjs, normalized to -16 LUFS for web playback.
+    const music = join(here, 'music.wav');
+    if (!existsSync(music)) execFileSync('node', [join(here, 'music.mjs')], { stdio: 'inherit' });
+    ff([...input, '-i', music, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', '-preset', 'slow',
+        '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest',
         '-movflags', '+faststart', join(assets, 'terminal-bar-demo.mp4')]);
     // README GIF: the desktop part (no title cards), 960 px wide, 15 fps.
     const gifFilter = 'fps=15,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=192:stats_mode=diff[p];[b][p]paletteuse=dither=sierra2_4a:diff_mode=rectangle';
