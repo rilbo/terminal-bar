@@ -6,6 +6,10 @@ A macOS menu bar app that lists every open terminal session (Terminal, iTerm, Wa
 
 *Application de barre des menus macOS qui liste toutes les sessions terminal ouvertes avec la commande en cours, le dossier, les ports en écoute et des actions rapides.*
 
+<p align="center"><img src="assets/demo.gif" width="800" alt="Terminal Bar: open the panel from the menu bar, expand a session's process tree, stop a dev server"></p>
+
+<p align="center"><a href="assets/terminal-bar-demo.mp4">▶︎ Watch the 27-second demo video</a></p>
+
 ## Install
 
 Requires macOS 13 or later (Apple Silicon or Intel).
