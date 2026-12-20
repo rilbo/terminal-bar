@@ -1,0 +1,12 @@
+{
+  "name": "terminal-bar-marketing",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "frames": "cd .. && swift build -c release && .build/release/TerminalBar --frames marketing/frames",
+    "render": "node render.mjs"
+  },
+  "devDependencies": {
+    "puppeteer-core": "24.10.0"
+  }
+}

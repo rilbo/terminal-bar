@@ -32,3 +32,7 @@ The code lives in `Sources/TerminalBar`:
 ## Releases
 
 Maintainers push a tag such as `v1.2.0`. GitHub Actions builds a universal app and publishes the release.
+
+## Demo media
+
+The README GIF and demo video are rendered from real panel images. See [marketing/README.md](marketing/README.md) to regenerate them after a UI change.

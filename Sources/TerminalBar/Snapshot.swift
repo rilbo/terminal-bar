@@ -35,7 +35,68 @@ enum Snapshot {
         print("Snapshots written to \(dir.path)")
     }
 
-    private static func render<V: View>(_ view: V, appearance: NSAppearance.Name, to url: URL) {
+    /// `TerminalBar --frames <dir>` renders the bare panel (transparent background, no chrome)
+    /// through a short story, plus the menu bar icon, for the demo GIF and video in `marketing/`.
+    static func runFrames(outputDirectory: String) {
+        _ = NSApplication.shared
+        NSApp.setActivationPolicy(.prohibited)
+        let dir = URL(fileURLWithPath: outputDirectory)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+
+        let sessions = fixtures()
+        let acme = sessions[0].id, docs = sessions[3].id
+        // After "stop": the docs job is gone, its shell is idle.
+        var stopped = sessions
+        let docsShell = sessions[3].shell
+        stopped[3] = TerminalSession(tty: sessions[3].tty, shell: docsShell, processes: [docsShell],
+                                     foregroundLeader: nil, hostApp: sessions[3].hostApp, hostAppPID: 999,
+                                     hostBundlePath: sessions[3].hostBundlePath, cwd: sessions[3].cwd, ports: [])
+
+        let frames: [(String, [TerminalSession], SnapshotState)] = [
+            ("1-list", sessions, SnapshotState()),
+            ("2-hover-acme", sessions, SnapshotState(hovered: acme)),
+            ("3-expanded-acme", sessions, SnapshotState(hovered: acme, expanded: [acme])),
+            ("4-hover-docs", sessions, SnapshotState(hovered: docs)),
+            ("5-stopped", stopped, SnapshotState()),
+        ]
+        for (name, data, state) in frames {
+            for (mode, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+                let store = SessionStore(fixture: data)
+                store.showIdle = true
+                let panel = SessionPanel()
+                    .environmentObject(store)
+                    .environment(\.snapshotState, state)
+                render(panel, appearance: appearance, transparent: true,
+                       to: dir.appendingPathComponent("panel-\(name)-\(mode).png"))
+            }
+        }
+        for count in [sessions, stopped].map({ $0.filter(\.isBusy).count }) {
+            for (mode, color) in [("light", NSColor.black), ("dark", NSColor.white)] {
+                writeTinted(MenuBarIcon.make(count: count), color: color, scale: 2,
+                            to: dir.appendingPathComponent("menubar-icon-\(count)-\(mode).png"))
+            }
+        }
+        print("Frames written to \(dir.path)")
+    }
+
+    private static func writeTinted(_ image: NSImage, color: NSColor, scale: CGFloat, to url: URL) {
+        let size = image.size
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * scale),
+                                         pixelsHigh: Int(size.height * scale), bitsPerSample: 8,
+                                         samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                         colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return }
+        rep.size = size
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        image.draw(in: NSRect(origin: .zero, size: size))
+        color.set()
+        NSRect(origin: .zero, size: size).fill(using: .sourceAtop)
+        NSGraphicsContext.restoreGraphicsState()
+        try? rep.representation(using: .png, properties: [:])?.write(to: url)
+    }
+
+    private static func render<V: View>(_ view: V, appearance: NSAppearance.Name,
+                                        transparent: Bool = false, to url: URL) {
         let host = NSHostingView(rootView: view)
         host.appearance = NSAppearance(named: appearance)
         let size = host.fittingSize
@@ -43,6 +104,10 @@ enum Snapshot {
 
         let window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: size.width, height: size.height),
                               styleMask: .borderless, backing: .buffered, defer: false)
+        if transparent {
+            window.backgroundColor = .clear
+            window.isOpaque = false
+        }
         window.appearance = NSAppearance(named: appearance)
         window.contentView = host
         window.orderBack(nil)

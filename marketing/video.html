@@ -1,0 +1,241 @@
+<!doctype html>
+<!--
+  Terminal Bar demo video. Every panel image is a real render of the app
+  (`TerminalBar --frames marketing/frames`); backgrounds are generated images.
+  The timeline is a pure function of time: render.mjs calls window.seek(t) per frame.
+  Open in a browser to preview: it plays in real time (add #t=12 to jump).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Terminal Bar demo</title>
+<style>
+  :root { --w: 1280px; --h: 720px; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: var(--w); height: var(--h); overflow: hidden; background: #000; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  .layer { position: absolute; inset: 0; }
+  .bg { background-size: cover; background-position: center; }
+
+  /* Title and outro cards */
+  .card { display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; text-align: center; }
+  .mark { width: 88px; height: 88px; border-radius: 22px; margin-bottom: 28px;
+          background: linear-gradient(160deg, #2b2b3a, #14141c); border: 1px solid rgba(255,255,255,.14);
+          box-shadow: 0 20px 60px rgba(90,70,255,.35); display: grid; place-items: center; }
+  .mark span { font: 600 38px ui-monospace, "SF Mono", Menlo, monospace; color: #fff; letter-spacing: -1px; }
+  .mark span b { color: #4ade80; font-weight: 600; }
+  h1 { font-size: 76px; font-weight: 700; letter-spacing: -2px; }
+  .tagline { margin-top: 14px; font-size: 28px; color: rgba(255,255,255,.72); letter-spacing: -.3px; }
+  .cmd { margin-top: 34px; padding: 16px 22px; border-radius: 12px; font: 500 15px ui-monospace, "SF Mono", Menlo, monospace;
+         color: #e8e8f0; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); }
+  .cmd i { color: #4ade80; font-style: normal; margin-right: 10px; }
+  .url { margin-top: 22px; font-size: 22px; color: rgba(255,255,255,.75); }
+  .badges { margin-top: 18px; font-size: 17px; color: rgba(255,255,255,.55); letter-spacing: .2px; }
+
+  /* Desktop */
+  .menubar { position: absolute; left: 0; right: 0; top: 0; height: 24px; display: flex; align-items: center;
+             justify-content: flex-end; gap: 16px; padding: 0 14px; font-size: 13px; font-weight: 500;
+             background: rgba(10,10,30,.28); backdrop-filter: blur(20px); color: #fff; }
+  .menubar.light { background: rgba(255,255,255,.35); color: #111; }
+  .menubar .left { margin-right: auto; display: flex; gap: 18px; align-items: center; }
+  .menubar .left b { font-weight: 700; }
+  .status { position: relative; height: 22px; padding: 0 7px; border-radius: 5px; display: flex; align-items: center; }
+  .status.active { background: rgba(255,255,255,.2); }
+  .menubar.light .status.active { background: rgba(0,0,0,.1); }
+  .status img { height: 18px; display: block; position: absolute; left: 7px; top: 2px; }
+  .status .spacer { width: 31px; height: 18px; }
+  .menubar svg { display: block; }
+
+  .panel { position: absolute; top: 34px; width: 372px; transform-origin: 70% 0; }
+  .glass { position: absolute; inset: 0; border-radius: 12px; backdrop-filter: blur(28px) saturate(1.7);
+           background: rgba(36,36,44,.58); border: .5px solid rgba(255,255,255,.2);
+           box-shadow: 0 24px 70px rgba(0,0,0,.45), 0 2px 8px rgba(0,0,0,.25); }
+  .glass.light { background: rgba(250,250,252,.62); border-color: rgba(0,0,0,.08);
+                 box-shadow: 0 24px 70px rgba(40,40,90,.25), 0 2px 8px rgba(0,0,0,.12); }
+  .panel .clip { position: absolute; inset: 0; overflow: hidden; border-radius: 12px; }
+  .panel img { position: absolute; left: 0; top: 0; width: 372px; opacity: 0; }
+
+  .caption { position: absolute; left: 96px; top: 300px; width: 520px; color: #fff; }
+  .caption .t { font-size: 46px; font-weight: 700; letter-spacing: -1.4px; line-height: 1.08;
+                text-shadow: 0 2px 30px rgba(0,0,0,.35); }
+  .caption .s { margin-top: 12px; font-size: 23px; line-height: 1.35; color: rgba(255,255,255,.78); }
+  .caption.light { color: #14142a; }
+  .caption.light .t { text-shadow: 0 2px 30px rgba(255,255,255,.5); }
+  .caption.light .s { color: rgba(20,20,42,.72); }
+
+  .cursor { position: absolute; width: 22px; height: 32px; left: 0; top: 0; transform-origin: 3px 3px; pointer-events: none;
+            filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
+</style>
+</head>
+<body>
+  <!-- Desktop, dark then light -->
+  <div id="desk" class="layer">
+    <div id="wallDark" class="layer bg" style="background-image:url(images/wallpaper-dark.jpg)"></div>
+    <div id="wallLight" class="layer bg" style="background-image:url(images/wallpaper-light.jpg); opacity:0"></div>
+
+    <div id="menubar" class="menubar">
+      <div class="left"><svg width="14" height="16" viewBox="0 0 14 16"><circle cx="7" cy="8" r="6" fill="currentColor" opacity=".85"/></svg><b>Finder</b><span>File</span><span>Edit</span><span>View</span><span>Go</span><span>Window</span></div>
+      <div id="status" class="status"><div class="spacer" id="iconSpacer"></div>
+        <img id="icon5d" src="frames/menubar-icon-5-dark.png"><img id="icon4d" src="frames/menubar-icon-4-dark.png">
+        <img id="icon4l" src="frames/menubar-icon-4-light.png"></div>
+      <svg width="17" height="13" viewBox="0 0 17 13" fill="currentColor"><path d="M8.5 2.2c2.5 0 4.8 1 6.5 2.6l1.2-1.3A11 11 0 0 0 8.5.4 11 11 0 0 0 .8 3.5L2 4.8a9.2 9.2 0 0 1 6.5-2.6Zm0 3.5c1.6 0 3 .6 4.1 1.6l1.2-1.3a7.8 7.8 0 0 0-10.6 0l1.2 1.3c1.1-1 2.5-1.6 4.1-1.6Zm0 3.5c.7 0 1.3.3 1.8.7L8.5 12 6.7 9.9c.5-.4 1.1-.7 1.8-.7Z"/></svg>
+      <svg width="25" height="12" viewBox="0 0 25 12" fill="none" stroke="currentColor"><rect x=".5" y=".5" width="21" height="11" rx="3" opacity=".5"/><rect x="2" y="2" width="15" height="8" rx="1.6" fill="currentColor" stroke="none"/><path d="M23 4v4" stroke-linecap="round" opacity=".5"/></svg>
+      <span>Tue 14:32</span>
+    </div>
+
+    <div id="panel" class="panel">
+      <div id="glass" class="glass"></div>
+      <div class="clip">
+      <img id="p1d" src="frames/panel-1-list-dark.png">
+      <img id="p2d" src="frames/panel-2-hover-acme-dark.png">
+      <img id="p3d" src="frames/panel-3-expanded-acme-dark.png">
+      <img id="p4d" src="frames/panel-4-hover-docs-dark.png">
+      <img id="p5d" src="frames/panel-5-stopped-dark.png">
+      <img id="p5l" src="frames/panel-5-stopped-light.png">
+      </div>
+    </div>
+
+    <div id="capA" class="caption"><div class="t">Every terminal,<br>at a glance</div><div class="s">Terminal, iTerm, Warp, Ghostty, VS Code, T3 Code… all in your menu bar.</div></div>
+    <div id="capB" class="caption"><div class="t">Command, folder<br>and ports</div><div class="s">Click a session to see its whole process tree.</div></div>
+    <div id="capC" class="caption"><div class="t">Stop a dev server<br>in one click</div><div class="s">No more hunting for the right terminal tab.</div></div>
+    <div id="capD" class="caption"><div class="t">Catches background<br>servers too</div><div class="s">Even the ones your AI agent started and forgot.</div></div>
+    <div id="capE" class="caption light"><div class="t">Native, light<br>and dark</div><div class="s">Built in Swift for macOS 13+. Refreshes every second.</div></div>
+
+    <svg id="cursor" class="cursor" viewBox="0 0 22 32"><path d="M2 2v23.5l6-5.6 3.9 9.1 4-1.7-3.9-8.9h8.3Z" fill="#000" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>
+  </div>
+
+  <div id="intro" class="layer bg card" style="background-image:url(images/title-bg.jpg)">
+    <div class="mark"><span>&gt;<b>_</b></span></div>
+    <h1 id="introTitle">Terminal Bar</h1>
+    <div id="introTag" class="tagline">Every terminal session, one click away.</div>
+  </div>
+
+  <div id="outro" class="layer bg card" style="background-image:url(images/title-bg.jpg); opacity:0">
+    <div class="mark"><span>&gt;<b>_</b></span></div>
+    <h1>Free &amp; open source</h1>
+    <div class="cmd"><i>$</i>curl -fsSL https://raw.githubusercontent.com/rilbo/terminal-bar/main/scripts/install.sh | sh</div>
+    <div class="url">github.com/rilbo/terminal-bar</div>
+    <div class="badges">MIT license · macOS 13+ · Apple Silicon &amp; Intel</div>
+  </div>
+
+<script>
+const DURATION = 27;
+const $ = id => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;   // easeInOutCubic
+const easeOut = x => 1 - Math.pow(1 - x, 3);
+// 0→1 between t0 and t1 (eased)
+const ramp = (t, t0, t1, f = ease) => f(clamp((t - t0) / (t1 - t0)));
+// fade in over [a, a+d], out over [b-d, b]
+const window_ = (t, a, b, d = .45) => Math.min(ramp(t, a, a + d), 1 - ramp(t, b - d, b));
+
+let geo; // layout, measured once images are loaded
+function measure() {
+  const icon = $('status').getBoundingClientRect();
+  const panelLeft = Math.round(icon.left + icon.width / 2 - 372 * 0.7);
+  $('panel').style.left = panelLeft + 'px';
+  const h = id => $(id).naturalHeight / 2;
+  geo = {
+    icon: { x: icon.left + icon.width / 2 - 4, y: icon.top + 10 },
+    px: panelLeft, py: 34,
+    heights: { p1d: h('p1d'), p2d: h('p2d'), p3d: h('p3d'), p4d: h('p4d'), p5d: h('p5d'), p5l: h('p5l') },
+  };
+}
+
+// Panel frame shown at time t (one id), with a short crossfade between consecutive frames.
+const FRAMES = [[0, 'p1d'], [6.2, 'p2d'], [6.95, 'p3d'], [10.85, 'p2d'], [11.9, 'p4d'], [13.5, 'p5d'], [20.0, 'p5l']];
+const XFADE = { default: .001, p5l: .6 }; // hard cut between UI states, slow fade for the theme switch
+
+// Cursor path: [time, x, y] in panel-relative or absolute coords, resolved after measure().
+function cursorKeys() {
+  const P = (x, y) => [geo.px + x, geo.py + y];
+  return [
+    [3.3, 700, 430], [4.3, geo.icon.x, geo.icon.y], [5.4, geo.icon.x, geo.icon.y],
+    [6.2, ...P(200, 108)], [10.9, ...P(200, 108)],
+    [11.9, ...P(200, 246)], [12.3, ...P(200, 246)], [12.9, ...P(327, 246)], [16.2, ...P(327, 246)],
+    [17.0, ...P(150, 284)], [27, ...P(150, 284)],
+  ];
+}
+const CLICKS = [4.4, 6.9, 10.8, 13.4];
+
+function seek(t) {
+  // Intro / outro cards
+  const introOut = ramp(t, 2.7, 3.3);
+  $('intro').style.opacity = 1 - introOut;
+  $('introTitle').style.transform = `translateY(${(1 - ramp(t, .15, 1.1, easeOut)) * 18}px)`;
+  $('introTitle').style.opacity = ramp(t, .15, 1.0);
+  $('introTag').style.opacity = ramp(t, .6, 1.5);
+  $('introTag').style.transform = `translateY(${(1 - ramp(t, .6, 1.6, easeOut)) * 14}px)`;
+  $('outro').style.opacity = ramp(t, 23.2, 23.9);
+
+  // Light mode switch
+  const light = ramp(t, 19.9, 20.8);
+  $('wallLight').style.opacity = light;
+  $('menubar').classList.toggle('light', light > .5);
+  $('glass').classList.toggle('light', light > .5);
+  const mix = (a, b) => a + (b - a) * light;
+  $('glass').style.background = `rgba(${mix(36, 250)},${mix(36, 250)},${mix(44, 252)},${mix(.58, .62)})`;
+
+  // Menu bar icon: 5 running, then 4 after the stop, light glyph in light mode
+  const stopped = t >= 13.5;
+  $('icon5d').style.opacity = stopped ? 0 : 1;
+  $('icon4d').style.opacity = stopped ? 1 - light : 0;
+  $('icon4l').style.opacity = stopped ? light : 0;
+
+  // Panel open
+  const open = ramp(t, 4.45, 4.8, easeOut);
+  $('status').classList.toggle('active', t >= 4.45);
+  const panel = $('panel');
+  panel.style.opacity = open;
+  panel.style.transform = `translateY(${(1 - open) * -6}px) scale(${.97 + .03 * open})`;
+
+  // Panel frames
+  let cur = 0;
+  for (let i = 0; i < FRAMES.length; i++) if (t >= FRAMES[i][0]) cur = i;
+  const [start, id] = FRAMES[cur];
+  const prev = cur > 0 ? FRAMES[cur - 1][1] : null;
+  const dur = XFADE[id] || XFADE.default;
+  const k = ramp(t, start, start + dur, x => x);
+  for (const img of panel.querySelectorAll('img')) img.style.opacity = 0;
+  $(id).style.opacity = k;
+  if (prev && k < 1) $(prev).style.opacity = 1 - k;
+  const height = prev ? geo.heights[prev] + (geo.heights[id] - geo.heights[prev]) * ramp(t, start, start + dur) : geo.heights[id];
+  panel.style.height = height + 'px';
+
+  // Captions
+  const caps = [['capA', 4.7, 8.3], ['capB', 8.4, 12.1], ['capC', 12.2, 16.1], ['capD', 16.2, 19.9], ['capE', 20.3, 23.4]];
+  for (const [cid, a, b] of caps) {
+    const v = window_(t, a, b);
+    const el = $(cid);
+    el.style.opacity = v;
+    el.style.transform = `translateY(${(1 - ramp(t, a, a + .6, easeOut)) * 16}px)`;
+  }
+
+  // Cursor
+  const keys = cursorKeys();
+  let x = keys[0][1], y = keys[0][2];
+  for (let i = 0; i < keys.length - 1; i++) {
+    const [t0, x0, y0] = keys[i], [t1, x1, y1] = keys[i + 1];
+    if (t >= t0 && t <= t1) { const e = ease((t - t0) / (t1 - t0)); x = x0 + (x1 - x0) * e; y = y0 + (y1 - y0) * e; break; }
+    if (t > t1) { x = x1; y = y1; }
+  }
+  const press = Math.max(0, ...CLICKS.map(c => 1 - Math.abs(t - c) / .12));
+  const cursor = $('cursor');
+  cursor.style.opacity = ramp(t, 3.2, 3.5) * (1 - ramp(t, 19.6, 20.0));
+  cursor.style.transform = `translate(${x - 3}px, ${y - 3}px) scale(${1 - .14 * press})`;
+}
+
+window.DURATION = DURATION;
+window.seek = seek;
+window.ready = Promise.all([...document.images].map(i => i.decode())).then(() => { measure(); seek(0); return true; });
+
+// Real-time preview when opened directly (render.mjs sets window.__RENDER before load)
+window.ready.then(() => {
+  if (window.__RENDER) return;
+  const from = parseFloat((location.hash.match(/t=([\d.]+)/) || [])[1] || 0);
+  const t0 = performance.now() - from * 1000;
+  (function loop() { seek(((performance.now() - t0) / 1000) % DURATION); requestAnimationFrame(loop); })();
+});
+</script>
+</body>
+</html>

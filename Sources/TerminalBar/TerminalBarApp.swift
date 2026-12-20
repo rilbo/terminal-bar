@@ -10,6 +10,10 @@ enum TerminalBarApp {
             Snapshot.run(outputDirectory: CommandLine.arguments[i + 1])
             exit(0)
         }
+        if let i = CommandLine.arguments.firstIndex(of: "--frames"), i + 1 < CommandLine.arguments.count {
+            Snapshot.runFrames(outputDirectory: CommandLine.arguments[i + 1])
+            exit(0)
+        }
         if CommandLine.arguments.contains("--dump") { // print what the panel would list
             for s in ProcessScanner.scan() {
                 let kind = s.isBackground ? "bg  " : s.isBusy ? "busy" : "idle"
