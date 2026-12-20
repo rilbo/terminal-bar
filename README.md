@@ -1,16 +1,42 @@
 <img src="assets/icon.svg" width="64" height="64" alt="">
 
-# Terminal BAR Macos
+# Terminal Bar
 
-Created in [T3 Code](https://t3.codes).
+A macOS menu bar app that lists every open terminal session (Terminal, iTerm, Warp, Ghostty, VS Code, T3 Code…) with its running command, folder and listening ports, plus quick actions: Ctrl-C, kill, reveal in Finder, show the terminal. It also shows background dev servers that have no terminal.
 
-App de barre des menus macOS qui liste toutes les sessions terminal ouvertes (Terminal, iTerm, Warp, Ghostty, VS Code, T3 Code…) avec la commande en cours, le dossier, les ports en écoute et des actions rapides (Ctrl-C, kill, Finder, afficher le terminal).
+*Application de barre des menus macOS qui liste toutes les sessions terminal ouvertes avec la commande en cours, le dossier, les ports en écoute et des actions rapides.*
 
-## Build
+## Install
+
+Requires macOS 13 or later (Apple Silicon or Intel).
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/rilbo/terminal-bar/main/scripts/install.sh | sh
+```
+
+This downloads the latest release into `/Applications` and opens it. Run the same command again to update.
+
+**Manual install:** download `TerminalBar.zip` from the [latest release](https://github.com/rilbo/terminal-bar/releases/latest), unzip it and move `TerminalBar.app` to `/Applications`. The app is not notarized yet, so macOS blocks the first launch. Run this once to allow it:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/TerminalBar.app
+```
+
+## Build from source
+
+Requires Xcode or the Command Line Tools.
 
 ```sh
 ./scripts/build-app.sh
 cp -R build/TerminalBar.app /Applications/ && open /Applications/TerminalBar.app
 ```
 
-Requiert macOS 13+ et les Command Line Tools (Swift).
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Issues and pull requests are welcome, in English or French.
+
+## License
+
+[MIT](LICENSE)
+
+Created in [T3 Code](https://t3.codes).
