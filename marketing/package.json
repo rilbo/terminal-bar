@@ -3,8 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "frames": "cd .. && swift build -c release && .build/release/TerminalBar --frames marketing/frames",
-    "render": "node render.mjs"
+    "frames": "cd .. && ./scripts/build-app.sh && build/TerminalBar.app/Contents/MacOS/TerminalBar --frames marketing/frames -AppleLanguages '(en)'",
+    "music": "node music.mjs",
+    "render": "node music.mjs && node render.mjs"
   },
   "devDependencies": {
     "puppeteer-core": "24.10.0"

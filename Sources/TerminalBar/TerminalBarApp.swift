@@ -65,7 +65,7 @@ enum MenuBarIcon {
             return true
         }
         image.isTemplate = true // adapts to light/dark menu bar
-        image.accessibilityDescription = "\(count) commandes en cours"
+        image.accessibilityDescription = String(localized: "\(count) commands running")
         return image
     }
 }

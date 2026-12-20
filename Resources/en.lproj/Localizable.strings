@@ -1,0 +1,4 @@
+/* English is the development language: the strings in the source code are the English text. */
+"duration.days" = "%lldd %lldh";
+"memory.gb" = "%@ GB";
+"memory.mb" = "%@ MB";

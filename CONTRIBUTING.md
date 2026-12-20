@@ -27,7 +27,15 @@ The code lives in `Sources/TerminalBar`:
 
 - Support for another terminal app.
 - Better detection of dev servers and their ports.
-- Translations.
+- Translations (see below).
+
+## Translations
+
+The UI is written in English in the code. Each other language is a `Localizable.strings` file in `Resources/<lang>.lproj/`, keyed by the English text. To add one:
+
+1. Copy `Resources/fr.lproj` to `Resources/<lang>.lproj` (for example `de.lproj`).
+2. Translate the right-hand side of each line. Keep `%@` and `%lld` placeholders.
+3. Build, then check it with `build/TerminalBar.app/Contents/MacOS/TerminalBar --snapshot /tmp/shots -AppleLanguages '(<lang>)'`.
 
 ## Releases
 

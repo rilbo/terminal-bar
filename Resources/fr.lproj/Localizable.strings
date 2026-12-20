@@ -1,0 +1,48 @@
+/* French translation. Keys are the English strings used in the source code. */
+
+/* Panel */
+"Terminals" = "Terminaux";
+"Refresh" = "Rafraîchir";
+"Running" = "En cours";
+"Background" = "Arrière-plan";
+"Idle" = "Inactifs";
+"Servers with no terminal: started by an AI agent, or detached" = "Serveurs sans terminal : lancés par un agent IA ou détachés";
+"No commands running" = "Aucune commande en cours";
+"1 command running" = "1 commande en cours";
+"%lld commands running" = "%lld commandes en cours";
+"1 session" = "1 session";
+"%lld sessions" = "%lld sessions";
+"Servers and scripts you start in a terminal will show up here." = "Les serveurs et scripts lancés dans un terminal apparaîtront ici.";
+
+/* Footer */
+"Show Idle Shells" = "Afficher les shells inactifs";
+"Launch at Login" = "Lancer au démarrage";
+"Settings" = "Réglages";
+"Quit" = "Quitter";
+
+/* Rows */
+"via %@" = "via %@";
+"detached" = "détaché";
+"Started by %@, no terminal" = "Lancé par %@, sans terminal";
+"Process detached from its terminal" = "Processus détaché de son terminal";
+"Show in %@" = "Afficher dans %@";
+"the terminal" = "le terminal";
+"Open in Finder" = "Ouvrir dans le Finder";
+"Open http://localhost:%lld" = "Ouvrir http://localhost:%lld";
+
+/* Actions */
+"Interrupt (Ctrl-C)" = "Interrompre (Ctrl-C)";
+"Stop (SIGTERM)" = "Arrêter (SIGTERM)";
+"Terminate (SIGTERM)" = "Terminer (SIGTERM)";
+"Force Kill (SIGKILL)" = "Forcer l'arrêt (SIGKILL)";
+"Terminate %@ (SIGTERM)" = "Terminer %@ (SIGTERM)";
+"Force Kill %@ (SIGKILL)" = "Forcer l'arrêt %@ (SIGKILL)";
+"Copy Command" = "Copier la commande";
+"Copy Path" = "Copier le chemin";
+"Open Folder in Finder" = "Ouvrir le dossier dans le Finder";
+"Close Session (SIGHUP)" = "Fermer la session (SIGHUP)";
+
+/* Units */
+"duration.days" = "%lldj %lldh";
+"memory.gb" = "%@ Go";
+"memory.mb" = "%@ Mo";

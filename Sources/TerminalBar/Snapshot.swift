@@ -201,7 +201,7 @@ private struct SnapshotScene<Panel: View>: View {
                     .background(RoundedRectangle(cornerRadius: 5).fill(Color.primary.opacity(0.12)))
                 Image(systemName: "wifi")
                 Image(systemName: "battery.75percent")
-                Text("mar. 24 nov. 14:32").font(.system(size: 13, weight: .medium))
+                Text(verbatim: "Tue Nov 24  2:32 PM").font(.system(size: 13, weight: .medium))
             }
             .foregroundStyle(.primary)
             .padding(.horizontal, 14)

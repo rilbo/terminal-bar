@@ -64,17 +64,17 @@ struct SessionPanel: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 2) {
                         if !busy.isEmpty {
-                            SectionHeader(title: "En cours", count: busy.count)
+                            SectionHeader(title: "Running", count: busy.count)
                             ForEach(busy) { SessionRow(session: $0) }
                         }
                         if !background.isEmpty {
-                            SectionHeader(title: "Arrière-plan", count: background.count)
+                            SectionHeader(title: "Background", count: background.count)
                                 .padding(.top, busy.isEmpty ? 0 : 8)
-                                .help("Serveurs sans terminal : lancés par un agent IA ou détachés")
+                                .help("Servers with no terminal: started by an AI agent, or detached")
                             ForEach(background) { SessionRow(session: $0) }
                         }
                         if store.showIdle && !idle.isEmpty {
-                            SectionHeader(title: "Inactifs", count: idle.count)
+                            SectionHeader(title: "Idle", count: idle.count)
                                 .padding(.top, busy.isEmpty && background.isEmpty ? 0 : 8)
                             ForEach(idle) { IdleRow(session: $0) }
                         }
@@ -94,7 +94,7 @@ struct SessionPanel: View {
     private var header: some View {
         HStack(alignment: .center, spacing: 8) {
             VStack(alignment: .leading, spacing: 1) {
-                Text("Terminaux")
+                Text("Terminals")
                     .font(.system(size: 14, weight: .semibold))
                 Text(summary)
                     .font(.system(size: 11))
@@ -109,7 +109,7 @@ struct SessionPanel: View {
             }
             .buttonStyle(.borderless)
             .foregroundStyle(Theme.glyph(scheme))
-            .help("Rafraîchir")
+            .help("Refresh")
         }
         .padding(.leading, 14)
         .padding(.trailing, 8)
@@ -118,8 +118,10 @@ struct SessionPanel: View {
 
     private var summary: String {
         let busy = store.busyCount, total = store.sessions.count
-        let running = busy == 0 ? "Aucune commande en cours" : "\(busy) commande\(busy > 1 ? "s" : "") en cours"
-        return "\(running) · \(total) session\(total > 1 ? "s" : "")"
+        let running = busy == 0 ? String(localized: "No commands running")
+            : busy == 1 ? String(localized: "1 command running") : String(localized: "\(busy) commands running")
+        let sessions = total == 1 ? String(localized: "1 session") : String(localized: "\(total) sessions")
+        return "\(running) · \(sessions)"
     }
 
     private var emptyState: some View {
@@ -128,9 +130,9 @@ struct SessionPanel: View {
                 .font(.system(size: 24, weight: .regular))
                 .foregroundStyle(scheme == .dark ? AnyShapeStyle(Color.secondary.opacity(0.85)) : AnyShapeStyle(.tertiary))
                 .padding(.bottom, 2)
-            Text("Aucune commande en cours")
+            Text("No commands running")
                 .font(.system(size: 13, weight: .semibold))
-            Text("Les serveurs et scripts lancés dans un terminal apparaîtront ici.")
+            Text("Servers and scripts you start in a terminal will show up here.")
                 .font(.system(size: 11))
                 .foregroundStyle(Theme.meta(scheme))
                 .lineSpacing(1.5)
@@ -146,8 +148,8 @@ struct SessionPanel: View {
     private var footer: some View {
         HStack(spacing: 4) {
             Menu {
-                Toggle("Afficher les shells inactifs", isOn: $store.showIdle)
-                Toggle("Lancer au démarrage", isOn: $store.launchAtLogin)
+                Toggle("Show Idle Shells", isOn: $store.showIdle)
+                Toggle("Launch at Login", isOn: $store.launchAtLogin)
             } label: {
                 Image(systemName: "gearshape")
                     .font(.system(size: 13))
@@ -157,13 +159,13 @@ struct SessionPanel: View {
             .fixedSize()
             .foregroundStyle(Theme.glyph(scheme))
             .opacity(scheme == .dark ? 0.85 : 0.8) // borderless menus ignore foregroundStyle; match refresh
-            .help("Réglages")
+            .help("Settings")
 
             Spacer()
 
             Button { NSApp.terminate(nil) } label: {
                 HStack(spacing: 6) {
-                    Text("Quitter").foregroundStyle(Theme.glyph(scheme))
+                    Text("Quit").foregroundStyle(Theme.glyph(scheme))
                     Text("⌘Q").foregroundStyle(Theme.subtle(scheme))
                 }
                 .font(.system(size: 11))
@@ -179,7 +181,7 @@ struct SessionPanel: View {
 
 private struct SectionHeader: View {
     @Environment(\.colorScheme) private var scheme
-    let title: String
+    let title: LocalizedStringKey
     let count: Int
 
     var body: some View {
@@ -219,12 +221,12 @@ struct SessionRow: View {
                             .font(.system(size: 13, weight: .medium))
                             .lineLimit(1)
                         if session.isBackground {
-                            Text(session.launcher.map { "via \($0)" } ?? "détaché")
+                            Text(session.launcher.map { String(localized: "via \($0)") } ?? String(localized: "detached"))
                                 .font(.system(size: 11))
                                 .foregroundStyle(Theme.subtle(scheme))
                                 .lineLimit(1)
-                                .help(session.launcher.map { "Lancé par \($0), sans terminal" }
-                                      ?? "Processus détaché de son terminal")
+                                .help(session.launcher.map { String(localized: "Started by \($0), no terminal") }
+                                      ?? String(localized: "Process detached from its terminal"))
                         }
                     }
                     Text(session.title)
@@ -283,19 +285,19 @@ struct SessionRow: View {
     private var actions: some View {
         HStack(spacing: 0) {
             if session.hostAppPID != nil {
-                RowIconButton(symbol: "macwindow", help: "Afficher dans \(session.hostApp ?? "le terminal")") {
+                RowIconButton(symbol: "macwindow", help: showInLabel(session)) {
                     activateHost(session)
                 }
             }
             if let cwd = session.cwd {
-                RowIconButton(symbol: "folder", help: "Ouvrir dans le Finder") {
+                RowIconButton(symbol: "folder", help: String(localized: "Open in Finder")) {
                     NSWorkspace.shared.open(URL(fileURLWithPath: cwd))
                 }
             }
-            RowIconButton(symbol: "stop.circle", help: session.isBackground ? "Arrêter (SIGTERM)" : "Interrompre (Ctrl-C)") {
+            RowIconButton(symbol: "stop.circle", help: session.isBackground ? String(localized: "Stop (SIGTERM)") : String(localized: "Interrupt (Ctrl-C)")) {
                 store.signal(session, session.isBackground ? SIGTERM : SIGINT)
             }
-            RowIconButton(symbol: "xmark", help: "Forcer l'arrêt (SIGKILL)", role: .destructive) {
+            RowIconButton(symbol: "xmark", help: String(localized: "Force Kill (SIGKILL)"), role: .destructive) {
                 store.signal(session, SIGKILL)
             }
         }
@@ -338,7 +340,7 @@ private struct IdleRow: View {
         .onHover { hovering = $0 }
         .onTapGesture { activateHost(session) }
         .contextMenu { SessionContextMenu(session: session) }
-        .help("Afficher dans \(session.hostApp ?? "le terminal")")
+        .help(showInLabel(session))
     }
 }
 
@@ -402,7 +404,7 @@ private struct PortChip: View {
                 .background(Capsule().fill(Theme.chipFill(scheme)))
         }
         .buttonStyle(.plain)
-        .help("Ouvrir http://localhost:\(port)")
+        .help("Open http://localhost:\(port)")
     }
 }
 
@@ -462,9 +464,9 @@ private struct ProcessTree: View {
                 }
                 .padding(.vertical, 2.5)
                 .contextMenu {
-                    Button("Terminer \(proc.pid) (SIGTERM)") { store.signal(pid: proc.pid, SIGTERM) }
-                    Button("Forcer l'arrêt \(proc.pid) (SIGKILL)") { store.signal(pid: proc.pid, SIGKILL) }
-                    Button("Copier la commande") { copy(proc.args) }
+                    Button("Terminate \(String(proc.pid)) (SIGTERM)") { store.signal(pid: proc.pid, SIGTERM) }
+                    Button("Force Kill \(String(proc.pid)) (SIGKILL)") { store.signal(pid: proc.pid, SIGKILL) }
+                    Button("Copy Command") { copy(proc.args) }
                 }
             }
         }
@@ -487,29 +489,33 @@ private struct SessionContextMenu: View {
 
     var body: some View {
         if session.isBusy {
-            Button("Interrompre (Ctrl-C)") { store.signal(session, SIGINT) }
-            Button("Terminer (SIGTERM)") { store.signal(session, SIGTERM) }
-            Button("Forcer l'arrêt (SIGKILL)") { store.signal(session, SIGKILL) }
+            Button("Interrupt (Ctrl-C)") { store.signal(session, SIGINT) }
+            Button("Terminate (SIGTERM)") { store.signal(session, SIGTERM) }
+            Button("Force Kill (SIGKILL)") { store.signal(session, SIGKILL) }
             Divider()
         }
         if session.hostAppPID != nil {
-            Button("Afficher dans \(session.hostApp ?? "le terminal")") { activateHost(session) }
+            Button(showInLabel(session)) { activateHost(session) }
         }
         ForEach(session.ports, id: \.self) { port in
-            Button("Ouvrir http://localhost:\(port)") {
+            Button("Open http://localhost:\(port)") {
                 if let url = URL(string: "http://localhost:\(port)") { NSWorkspace.shared.open(url) }
             }
         }
         if let cwd = session.cwd {
-            Button("Ouvrir le dossier dans le Finder") { NSWorkspace.shared.open(URL(fileURLWithPath: cwd)) }
-            Button("Copier le chemin") { copy(cwd) }
+            Button("Open Folder in Finder") { NSWorkspace.shared.open(URL(fileURLWithPath: cwd)) }
+            Button("Copy Path") { copy(cwd) }
         }
-        Button("Copier la commande") { copy(session.foregroundLeader?.args ?? session.shell.args) }
+        Button("Copy Command") { copy(session.foregroundLeader?.args ?? session.shell.args) }
         Divider()
         if !session.isBackground {
-            Button("Fermer la session (SIGHUP)") { store.closeSession(session) }
+            Button("Close Session (SIGHUP)") { store.closeSession(session) }
         }
     }
+}
+
+private func showInLabel(_ session: TerminalSession) -> String {
+    String(localized: "Show in \(session.hostApp ?? String(localized: "the terminal"))")
 }
 
 private func activateHost(_ session: TerminalSession) {
@@ -521,7 +527,7 @@ private func activateHost(_ session: TerminalSession) {
 
 func formatDuration(_ seconds: Int) -> String {
     let d = seconds / 86_400, h = (seconds % 86_400) / 3600, m = (seconds % 3600) / 60
-    if d > 0 { return "\(d)j \(h)h" }
+    if d > 0 { return String(localized: "duration.days", defaultValue: "\(d)d \(h)h") }
     if h > 0 { return "\(h)h \(m)m" }
     if m > 0 { return "\(m)m" }
     return "\(seconds)s"
@@ -529,7 +535,9 @@ func formatDuration(_ seconds: Int) -> String {
 
 func formatMemory(_ kb: Int) -> String {
     let mb = Double(kb) / 1024
-    return mb >= 1024 ? String(format: "%.1f Go", mb / 1024) : String(format: "%.0f Mo", mb)
+    return mb >= 1024
+        ? String(localized: "memory.gb", defaultValue: "\(String(format: "%.1f", mb / 1024)) GB")
+        : String(localized: "memory.mb", defaultValue: "\(String(format: "%.0f", mb)) MB")
 }
 
 func abbreviate(_ path: String) -> String {
